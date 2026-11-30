@@ -207,6 +207,7 @@ export function sanitizeServerRecord(record: Partial<ServerRecord>): ServerRecor
     network_1: cleanString(record.network_1),
     network_2: cleanString(record.network_2),
     network_3: cleanString(record.network_3),
+    os: cleanString(record.os),
     imported_at: record.imported_at || new Date().toISOString(),
     updated_at: new Date().toISOString(),
     is_missing_from_source: record.is_missing_from_source || false,
@@ -428,7 +429,7 @@ export function parseCsvToServers(csvText: string): ServerRecord[] {
       engineer_notes: getCol(cols, 'Engineer Notes'),
       status: getCol(cols, 'Status'),
       swg_check: getCol(cols, 'SWG Check'),
-      source: getCol(cols, 'Source'),
+      source: getCol(cols, 'Source') || getCol(cols, 'Data Source'),
       environment: getCol(cols, 'Environment'),
       manager: getCol(cols, 'Manager'),
       email,
@@ -438,17 +439,18 @@ export function parseCsvToServers(csvText: string): ServerRecord[] {
       primary_ip_address: getCol(cols, 'Primary IP Address'),
       efi_secure_boot,
       annotation: getCol(cols, 'Annotation'),
-      business_unit: getCol(cols, '1_BusinessUnit') || getCol(cols, 'business_unit'),
-      sub_business_unit: getCol(cols, '2_SubBusinessUnit') || getCol(cols, 'sub_business_unit'),
+      business_unit: getCol(cols, '1_BusinessUnit') || getCol(cols, 'business_unit') || getCol(cols, 'BusinessUnit'),
+      sub_business_unit: getCol(cols, '2_SubBusinessUnit') || getCol(cols, 'sub_business_unit') || getCol(cols, 'SubBusinessUnit'),
       product: getCol(cols, '4_Product') || getCol(cols, 'product'),
       function: getCol(cols, '5_Function') || getCol(cols, 'function'),
       business_environment: businessEnv,
       organisation_short_code: getCol(cols, '7_OrganisationShortCode') || getCol(cols, 'organisation_short_code'),
-      organisation_abbreviated: getCol(cols, '8_OrganisationAbbreviated') || getCol(cols, 'organisation_abbreviated'),
+      organisation_abbreviated: getCol(cols, '8_OrganisationAbbreviated') || getCol(cols, 'organisation_abbreviated') || getCol(cols, 'OrganisationAbbreviated'),
       datacenter: getCol(cols, 'Datacenter'),
       network_1: getCol(cols, 'Network #1') || getCol(cols, 'network_1'),
       network_2: getCol(cols, 'Network #2') || getCol(cols, 'network_2'),
       network_3: getCol(cols, 'Network #3') || getCol(cols, 'network_3'),
+      os: getCol(cols, 'OS'),
       imported_at: now,
       updated_at: now,
     };
@@ -2256,7 +2258,7 @@ async function startServer() {
       else if (lower.includes('engineer') && lower.includes('note')) suggestedMapping[h] = 'engineer_notes';
       else if (lower === 'status') suggestedMapping[h] = 'status';
       else if (lower.includes('swg')) suggestedMapping[h] = 'swg_check';
-      else if (lower === 'source') suggestedMapping[h] = 'source';
+      else if (lower === 'source' || lower === 'data source') suggestedMapping[h] = 'source';
       else if (lower.includes('support')) suggestedMapping[h] = 'support_team';
       else if (lower === 'environment') suggestedMapping[h] = 'environment';
       else if (lower === 'manager') suggestedMapping[h] = 'manager';
@@ -2267,17 +2269,18 @@ async function startServer() {
       else if (lower.includes('ip')) suggestedMapping[h] = 'primary_ip_address';
       else if (lower.includes('secure') || lower.includes('efi')) suggestedMapping[h] = 'efi_secure_boot';
       else if (lower.includes('annotation')) suggestedMapping[h] = 'annotation';
-      else if (lower.includes('1_businessunit') || lower === 'business unit') suggestedMapping[h] = 'business_unit';
-      else if (lower.includes('2_subbusinessunit') || lower === 'sub business unit') suggestedMapping[h] = 'sub_business_unit';
+      else if (lower.includes('1_businessunit') || lower === 'business unit' || lower === 'businessunit') suggestedMapping[h] = 'business_unit';
+      else if (lower.includes('2_subbusinessunit') || lower === 'sub business unit' || lower === 'subbusinessunit') suggestedMapping[h] = 'sub_business_unit';
       else if (lower.includes('4_product') || lower === 'product') suggestedMapping[h] = 'product';
       else if (lower.includes('5_function') || lower === 'function') suggestedMapping[h] = 'function';
       else if (lower.includes('6_environmen') || lower === 'business environment') suggestedMapping[h] = 'business_environment';
       else if (lower.includes('7_organisationshortcode')) suggestedMapping[h] = 'organisation_short_code';
-      else if (lower.includes('8_organisationabbreviated')) suggestedMapping[h] = 'organisation_abbreviated';
+      else if (lower.includes('8_organisationabbreviated') || lower === 'organisationabbreviated') suggestedMapping[h] = 'organisation_abbreviated';
       else if (lower === 'datacenter') suggestedMapping[h] = 'datacenter';
       else if (lower.includes('network #1') || lower === 'network_1') suggestedMapping[h] = 'network_1';
       else if (lower.includes('network #2') || lower === 'network_2') suggestedMapping[h] = 'network_2';
       else if (lower.includes('network #3') || lower === 'network_3') suggestedMapping[h] = 'network_3';
+      else if (lower === 'os') suggestedMapping[h] = 'os';
     });
 
     const parsedRows = parseCsvToServers(csv_content);
@@ -2294,7 +2297,7 @@ async function startServer() {
       if (!row.email) issues.push('Missing email address');
       if (!row.business_unit) issues.push('Missing business unit');
       if (row.primary_ip_address && !ipRegex.test(row.primary_ip_address)) issues.push('Invalid IP format');
-      if (existingHosts.has(row.host.toLowerCase())) issues.push('Duplicate host in existing database');
+      if (existingHosts.has((row.host || "").toLowerCase())) issues.push('Duplicate host in existing database');
 
       return {
         row_number: index + 1,
@@ -2334,13 +2337,19 @@ async function startServer() {
 
     db.transaction(() => {
       incoming.forEach((row, i) => {
-        if (!row.host || !row.vm) {
-          failedCount++;
-          errors.push({ row: i + 1, field: 'host/vm', message: 'Host and VM identifiers are mandatory', raw_data: row });
-          return;
+        const issues = [];
+        if (!row.host) issues.push('Missing hostname');
+        if (!row.vm) issues.push('Missing VM identifier');
+
+        if (issues.length > 0) {
+          errors.push({ row: i + 1, field: issues.join(', '), message: issues.join('; '), raw_data: row });
         }
 
-        const key = `${row.host.toLowerCase()}::${row.vm.toLowerCase()}`;
+        // Generate a placeholder host/vm if missing so the record can still be inserted
+        const effectiveHost = row.host || `${row.vm || 'unknown'}-${i + 1}`;
+        const effectiveVm = row.vm || `${row.host || 'unknown'}-${i + 1}`;
+
+        const key = `${effectiveHost.toLowerCase()}::${effectiveVm.toLowerCase()}`;
         if (processedKeys.has(key)) {
           duplicateCount++;
         }
@@ -2349,27 +2358,30 @@ async function startServer() {
         const old = existing.get(key);
         const nowIso = new Date().toISOString();
 
+        // Merge effective host/vm into the row for insertion
+        const insertRow = { ...row, host: effectiveHost, vm: effectiveVm };
+
         if (strategy === 'insert') {
           if (old) {
             duplicateCount++;
           } else {
-            db.insertServer(row);
+            db.insertServer(insertRow);
             newCount++;
           }
         } else if (strategy === 'update') {
           if (old) {
-            db.updateServer(old.id, { ...old, ...row, id: old.id, updated_at: nowIso });
+            db.updateServer(old.id, { ...old, ...insertRow, id: old.id, updated_at: nowIso });
             updatedCount++;
           } else {
-            db.insertServer(row);
+            db.insertServer(insertRow);
             newCount++;
           }
         } else if (strategy === 'synchronise') {
           if (old) {
-            db.updateServer(old.id, { ...old, ...row, id: old.id, is_missing_from_source: false, updated_at: nowIso });
+            db.updateServer(old.id, { ...old, ...insertRow, id: old.id, is_missing_from_source: false, updated_at: nowIso });
             updatedCount++;
           } else {
-            db.insertServer(row);
+            db.insertServer(insertRow);
             newCount++;
           }
         }

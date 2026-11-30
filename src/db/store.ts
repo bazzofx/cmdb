@@ -120,6 +120,7 @@ export class Store {
       ['status', "TEXT NOT NULL DEFAULT ''"],
       ['swg_check', "TEXT NOT NULL DEFAULT ''"],
       ['source', "TEXT NOT NULL DEFAULT ''"],
+      ['os', "TEXT NOT NULL DEFAULT ''"],
     ];
     for (const [name, definition] of additions) {
       if (!existing.has(name)) {
@@ -262,8 +263,9 @@ export class Store {
          product, product_id, function, business_environment,
          organisation_short_code, organisation_abbreviated,
          datacenter, datacenter_id, network_1, network_2, network_3,
+         os,
          imported_at, updated_at, source_record_hash, is_missing_from_source)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
     ).run(
       s.id, s.host, s.vm, s.support_team, s.support_team_lookup_csm ?? '', s.team ?? '', s.service ?? '', s.initials ?? '', s.total_servers_to_patch ?? null,
       s.engineer_notes ?? '', s.status ?? '', s.swg_check ?? '', s.source ?? '', s.environment, s.manager, s.email, s.customer,
@@ -272,6 +274,7 @@ export class Store {
       s.product, s.product_id ?? null, s.function, s.business_environment,
       s.organisation_short_code, s.organisation_abbreviated,
       s.datacenter, s.datacenter_id ?? null, s.network_1, s.network_2, s.network_3,
+      s.os ?? "",
       s.imported_at, s.updated_at, s.source_record_hash ?? null, s.is_missing_from_source ? 1 : 0,
     );
   }
@@ -286,6 +289,7 @@ export class Store {
          product = ?, product_id = ?, function = ?, business_environment = ?,
          organisation_short_code = ?, organisation_abbreviated = ?,
          datacenter = ?, datacenter_id = ?, network_1 = ?, network_2 = ?, network_3 = ?,
+         os = ?,
          imported_at = ?, updated_at = ?, source_record_hash = ?, is_missing_from_source = ?
        WHERE id = ?`
     ).run(
@@ -296,6 +300,7 @@ export class Store {
       s.product, s.product_id ?? null, s.function, s.business_environment,
       s.organisation_short_code, s.organisation_abbreviated,
       s.datacenter, s.datacenter_id ?? null, s.network_1, s.network_2, s.network_3,
+      s.os ?? "",
       s.imported_at, s.updated_at, s.source_record_hash ?? null, s.is_missing_from_source ? 1 : 0,
       id,
     );

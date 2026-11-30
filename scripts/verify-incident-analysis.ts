@@ -58,6 +58,7 @@ const servers: ServerRecord[] = ['s1', 's2', 's3'].map((id, index) => ({
   network_1: 'NET',
   network_2: '',
   network_3: '',
+  os: '',
   imported_at: '2026-01-01T00:00:00.000Z',
   updated_at: '2026-01-01T00:00:00.000Z',
 }));

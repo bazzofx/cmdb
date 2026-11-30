@@ -49,6 +49,7 @@ CREATE TABLE IF NOT EXISTS servers (
   network_1                TEXT NOT NULL DEFAULT '',
   network_2                TEXT NOT NULL DEFAULT '',
   network_3                TEXT NOT NULL DEFAULT '',
+  os                         TEXT NOT NULL DEFAULT '',
   imported_at              TEXT NOT NULL,
   updated_at               TEXT NOT NULL,
   source_record_hash       TEXT,

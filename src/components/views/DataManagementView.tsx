@@ -22,7 +22,7 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({ onRefres
 
   // Import State
   const [csvContent, setCsvContent] = useState<string>('');
-  const [filename, setFilename] = useState<string>('csm_import.csv');
+  const [filename, setFilename] = useState<string>('DEBUG_FinalDataBase.csv');
   const [detectedColumns, setDetectedColumns] = useState<string[]>([]);
   const [columnMapping, setColumnMapping] = useState<Record<string, string>>({});
   const [previewRows, setPreviewRows] = useState<any[]>([]);
@@ -201,6 +201,7 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({ onRefres
               <h2 className="text-base font-bold text-white">Upload Infrastructure CSV Inventory</h2>
               <p className="text-xs text-slate-400 mt-1">
                 Select a UTF-8 encoded CSV file containing hostnames, business units, networking, and security boot tags.
+                Use the DEBUG_FinalDataBase.csv naming convention for column headers.
               </p>
             </div>
 
@@ -235,7 +236,7 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({ onRefres
             <div>
               <h2 className="text-sm font-bold text-white font-mono">Stage 2: Automatic Field & Column Mapping</h2>
               <p className="text-xs text-slate-400">
-                Verify detected CSV headers mapped into normalized CSM entities (e.g. 6_Environmen → business_environment).
+                Verify detected CSV headers mapped into normalized CSM entities (e.g. 6_Environmen → business_environment, BusinessUnit → business_unit, Data Source → source).
               </p>
             </div>
             <div className="flex items-center gap-2 font-mono text-xs">

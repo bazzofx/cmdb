@@ -49,6 +49,7 @@ export interface ServerRecord {
   network_1: string;
   network_2: string;
   network_3: string;
+  os: string;
   imported_at: string;
   updated_at: string;
   source_record_hash?: string;

@@ -52,6 +52,7 @@ const COLUMN_LABELS: Record<string, string> = {
     efi_secure_boot: 'Secure Boot',
     dns_name: 'DNS Name',
     annotation: 'Annotation',
+    os: 'OS',
 };
 
 interface InventoryViewProps {
@@ -150,6 +151,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     efi_secure_boot: false,
     dns_name: false,
     annotation: false,
+    os: false,
   });
 
   // Load full server list on mount to compute column options and counts
@@ -340,6 +342,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       'Power State',
       'Secure Boot',
       'DNS Name',
+      'OS',
     ];
 
     const rows = targetList.map(s => [
@@ -368,6 +371,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       s.power_state || '',
       s.efi_secure_boot === true ? 'TRUE' : s.efi_secure_boot === false ? 'FALSE' : 'UNKNOWN',
       s.dns_name || '',
+      s.os || '',
     ]);
 
     downloadCsv(`csm_server_inventory_${todayIso()}.csv`, headers, rows);
@@ -810,6 +814,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 {visibleColumns.efi_secure_boot && renderColumnHeader('efi_secure_boot', 'Secure Boot', 'secure_boot')}
                 {visibleColumns.dns_name && renderColumnHeader('dns_name', 'DNS Name')}
                 {visibleColumns.annotation && renderColumnHeader('annotation', 'Annotation')}
+                {visibleColumns.os && renderColumnHeader('os', 'OS')}
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5">
@@ -1042,6 +1047,11 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                       {/* Optional: Annotation */}
                       {visibleColumns.annotation && (
                         <td className="p-3 text-amber-300 text-[11px] truncate max-w-[140px]">{server.annotation}</td>
+                      )}
+
+                      {/* Optional: OS */}
+                      {visibleColumns.os && (
+                        <td className="p-3 text-slate-300 text-[11px] truncate max-w-[120px]">{server.os || '—'}</td>
                       )}
                     </tr>
                   );
