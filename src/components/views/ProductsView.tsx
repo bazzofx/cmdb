@@ -23,6 +23,9 @@ interface ProductsViewProps {
   onOpenIncidentWithServers?: (serverIds: string[]) => void;
 }
 
+const UNASSIGNED_PRODUCT = 'Unassigned Product';
+const SERVER_PREVIEW_LIMIT = 100;
+
 export const ProductsView: React.FC<ProductsViewProps> = ({
   onSelectServer,
   onFilterInventory,
@@ -67,13 +70,14 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
         p.primary_owner.toLowerCase().includes(q) ||
         p.product_owners.some(po => po.name.toLowerCase().includes(q) || po.email.toLowerCase().includes(q)) ||
         p.business_units.some(bu => bu.toLowerCase().includes(q)) ||
-        p.functions.some(fn => fn.toLowerCase().includes(q)) ||
-        p.customers.some(c => c.toLowerCase().includes(q))
+        p.functions.some(fn => fn.toLowerCase().includes(q))
       );
     });
   }, [products, searchQuery]);
 
   // Overall aggregate metrics
+  const namedProducts = products.filter(p => p.name !== UNASSIGNED_PRODUCT);
+  const unassignedCount = products.find(p => p.name === UNASSIGNED_PRODUCT)?.total_servers ?? 0;
   const totalAssets = products.reduce((acc, p) => acc + p.total_servers, 0);
   const totalOnline = products.reduce((acc, p) => acc + p.powered_on, 0);
   const allOwners = useMemo(() => {
@@ -97,7 +101,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
               <div className="flex items-center gap-2">
                 <h1 className="text-xl font-bold tracking-tight text-white">Product Catalog</h1>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30">
-                  {products.length} Products
+                  {namedProducts.length} Products
                 </span>
               </div>
               <p className="text-xs text-slate-400 font-mono mt-0.5">
@@ -136,8 +140,8 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
             <span className="text-xs text-slate-400 font-mono">Total Products</span>
             <Package className="w-4 h-4 text-blue-400" />
           </div>
-          <div className="mt-2 text-2xl font-bold font-mono text-white">{products.length}</div>
-          <span className="text-[10px] text-slate-500 font-mono">Catalogued software classifications</span>
+          <div className="mt-2 text-2xl font-bold font-mono text-white">{namedProducts.length}</div>
+          <span className="text-[10px] text-slate-500 font-mono">{unassignedCount} servers have no Product</span>
         </div>
 
         <div className="p-4 rounded-xl bg-gradient-to-br from-white/[0.04] to-white/[0.01] border border-white/10 shadow-sm">
@@ -186,6 +190,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filteredProducts.map(product => {
             const isExpanded = expandedProduct === product.name;
+            const isUnassigned = product.name === UNASSIGNED_PRODUCT;
             const primaryOwner = product.product_owners[0] || {
               name: product.primary_owner || 'Unassigned',
               email: '',
@@ -195,7 +200,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
             return (
               <div
                 key={product.name}
-                className="rounded-xl bg-[var(--surface-1)]/90 border border-white/10 hover:border-blue-500/40 transition-all shadow-xl flex flex-col justify-between overflow-hidden group"
+                className={`rounded-xl bg-[var(--surface-1)]/90 border ${isUnassigned ? 'border-amber-500/30' : 'border-white/10'} hover:border-blue-500/40 transition-all shadow-xl flex flex-col justify-between overflow-hidden group`}
               >
                 {/* Card Top / Header */}
                 <div className="p-5 space-y-4">
@@ -301,10 +306,10 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                     )}
                   </div>
 
-                  {/* Business Units & Customers */}
+                  {/* Business Units */}
                   <div className="space-y-1.5">
                     <span className="text-[10px] text-slate-400 uppercase tracking-wider font-mono block">
-                      Business Units & Customers
+                      Business Units
                     </span>
                     <div className="flex flex-wrap gap-1.5">
                       {product.business_units.map(bu => (
@@ -314,14 +319,6 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                         >
                           <Building2 className="w-3 h-3 text-blue-400" />
                           {bu}
-                        </span>
-                      ))}
-                      {product.customers.map(c => (
-                        <span
-                          key={c}
-                          className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/20"
-                        >
-                          {c}
                         </span>
                       ))}
                     </div>
@@ -349,10 +346,10 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                   {isExpanded && product.servers && (
                     <div className="mt-3 pt-3 border-t border-white/10 space-y-2 animate-in fade-in">
                       <span className="text-[10px] text-slate-400 uppercase tracking-wider font-mono block">
-                        Assigned Servers ({product.servers.length})
+                        Assigned Servers ({product.servers.length > SERVER_PREVIEW_LIMIT ? `first ${SERVER_PREVIEW_LIMIT} of ${product.servers.length}` : product.servers.length})
                       </span>
                       <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1 custom-scrollbar">
-                        {product.servers.map(s => (
+                        {product.servers.slice(0, SERVER_PREVIEW_LIMIT).map(s => (
                           <div
                             key={s.id}
                             onClick={() => onSelectServer && onSelectServer(s.id)}
@@ -399,13 +396,13 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                       </button>
                     )} */}
 
-                    <button
+                    {!isUnassigned && <button
                       onClick={() => onFilterInventory && onFilterInventory({ product: product.name })}
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-medium text-xs transition-colors cursor-pointer shadow-md shadow-blue-500/20"
                     >
                       <span>View Servers</span>
                       <ExternalLink className="w-3.5 h-3.5" />
-                    </button>
+                    </button>}
                   </div>
                 </div>
               </div>

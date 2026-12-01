@@ -64,11 +64,11 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({ onRefres
     setLoading(true);
     setErrorMessage(null);
     try {
-      const res = await fetch('/assets/aistudio/MOCKUP_CSM_Servers_-_Copy_c00cddf2.csv');
+      const res = await fetch('/sample_data/FinalDataBase.csv');
       if (!res.ok) throw new Error('Could not load asset CSV');
       const text = await res.text();
       setCsvContent(text);
-      setFilename('MOCKUP_CSM_Servers_-_Copy_c00cddf2.csv');
+      setFilename('FinalDataBase.csv');
       await proceedToPreview(text);
     } catch (err: any) {
       setErrorMessage('Failed to load sample CSV: ' + err.message);
@@ -236,7 +236,7 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({ onRefres
             <div>
               <h2 className="text-sm font-bold text-white font-mono">Stage 2: Automatic Field & Column Mapping</h2>
               <p className="text-xs text-slate-400">
-                Verify detected CSV headers mapped into normalized CSM entities (e.g. 6_Environmen → business_environment, BusinessUnit → business_unit, Data Source → source).
+                Verify detected CSV headers mapped into normalized CSM entities (e.g. BusinessUnit → business_unit, Product → product, Data Source → source).
               </p>
             </div>
             <div className="flex items-center gap-2 font-mono text-xs">
@@ -307,6 +307,8 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({ onRefres
                   <th className="p-2">Host</th>
                   <th className="p-2">VM</th>
                   <th className="p-2">Business Unit</th>
+                  <th className="p-2">Product</th>
+                  <th className="p-2">Function</th>
                   <th className="p-2">Manager</th>
                   <th className="p-2">Email</th>
                   <th className="p-2">IP Address</th>
@@ -320,6 +322,8 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({ onRefres
                     <td className="p-2 text-white font-medium">{item.server.host || <span className="text-rose-400">MISSING</span>}</td>
                     <td className="p-2 text-slate-300">{item.server.vm}</td>
                     <td className="p-2 text-purple-300 font-sans">{item.server.business_unit}</td>
+                    <td className="p-2 text-blue-300 font-sans">{item.server.product}</td>
+                    <td className="p-2 text-slate-300 font-sans">{item.server.function}</td>
                     <td className="p-2 text-slate-200 font-sans">{item.server.manager || <span className="text-amber-400">UNASSIGNED</span>}</td>
                     <td className="p-2 text-slate-400">{item.server.email || <span className="text-amber-400">MISSING</span>}</td>
                     <td className="p-2 text-cyan-300">{item.server.primary_ip_address}</td>

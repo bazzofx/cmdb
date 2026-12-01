@@ -28,7 +28,6 @@ export interface ServerRecord {
   environment: string;
   manager: string;
   email: string;
-  customer: string;
   power_state: 'poweredOn' | 'poweredOff' | 'suspended' | string;
   dns_name: string;
   primary_ip_address: string;
@@ -41,7 +40,7 @@ export interface ServerRecord {
   product: string;
   product_id?: string;
   function: string;
-  business_environment: string; // from "6_Environmen"
+  business_environment: string; // from "Environment"
   organisation_short_code: string;
   organisation_abbreviated: string;
   datacenter: string;
@@ -61,7 +60,6 @@ export interface BusinessUnit {
   name: string;
   organisation_short_code: string;
   organisation_abbreviated: string;
-  customer: string;
   default_manager: string;
   default_email: string;
   description?: string;
@@ -102,7 +100,6 @@ export interface ProductSummary {
   product_owners: ProductOwner[];
   managers: string[];
   business_units: string[];
-  customers: string[];
   functions: string[];
   environments: string[];
   datacenters: string[];

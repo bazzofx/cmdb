@@ -255,6 +255,14 @@ const OwnershipExplorerInternal: React.FC<OwnershipExplorerViewProps> = ({
 
   const [selectedBU, setSelectedBU] = useState<string>('all');
   const [allBUs, setAllBUs] = useState<string[]>([]);
+  const [buSubMap, setBuSubMap] = useState<Record<string, string[]>>({});
+  const [selectedSubBU, setSelectedSubBU] = useState<string>('all');
+  const [selectedManager, setSelectedManager] = useState<string>('all');
+  const [allManagers, setAllManagers] = useState<string[]>([]);
+  // Server filter: '' = all servers, otherwise an exact VM name
+  const [selectedServer, setSelectedServer] = useState<string>('');
+  const [allServerNames, setAllServerNames] = useState<string[]>([]);
+  const [scopedServerNames, setScopedServerNames] = useState<string[] | null>(null);
   const [nodeCount, setNodeCount] = useState<number>(0);
 
   // Interactive Hover Tooltip State
@@ -265,17 +273,76 @@ const OwnershipExplorerInternal: React.FC<OwnershipExplorerViewProps> = ({
     data: null,
   });
 
+  // Business unit list comes from the full dataset, not the capped graph slice.
   useEffect(() => {
-    loadData();
+    api.getBusinessUnits()
+      .then(list => {
+        const real = list.filter(b => b.name && b.name !== 'Unassigned');
+        setAllBUs(real.map(b => b.name).sort((a, b) => a.localeCompare(b)));
+        const map: Record<string, string[]> = {};
+        real.forEach(b => { map[b.name] = b.sub_business_units || []; });
+        setBuSubMap(map);
+      })
+      .catch(err => console.error('Failed to load business units:', err));
   }, []);
 
-  const loadData = async () => {
+  // Manager options come from the full dataset (server-side facets), not the capped graph slice.
+  useEffect(() => {
+    api.getServerFacets()
+      .then(res => {
+        const mgrs = (res.facets.manager ?? []).map(o => o.value).sort((a, b) => a.localeCompare(b));
+        const unassigned = res.total - (res.facets.manager ?? []).reduce((n, o) => n + o.count, 0);
+        setAllManagers(unassigned > 0 ? [...mgrs, 'Unassigned'] : mgrs);
+        setAllServerNames((res.facets.vm ?? []).map(o => o.value).sort((a, b) => a.localeCompare(b)));
+      })
+      .catch(err => console.error('Failed to load manager/server options:', err));
+  }, []);
+
+  // Server options follow the other focus filters (BU, Sub-BU, Manager).
+  useEffect(() => {
+    if (selectedBU === 'all' && selectedSubBU === 'all' && selectedManager === 'all') {
+      setScopedServerNames(null);
+      return;
+    }
+    let cancelled = false;
+    api.getServers({
+      limit: 5000,
+      sort_by: 'vm',
+      business_unit: selectedBU === 'all' ? undefined : selectedBU,
+      sub_business_unit: selectedSubBU === 'all' ? undefined : selectedSubBU,
+      manager: selectedManager === 'all' ? undefined : selectedManager,
+    })
+      .then(res => {
+        if (!cancelled) setScopedServerNames(Array.from(new Set(res.items.map(s => s.vm).filter(Boolean))));
+      })
+      .catch(err => console.error('Failed to load server options:', err));
+    return () => { cancelled = true; };
+  }, [selectedBU, selectedSubBU, selectedManager]);
+
+  // Graph data is capped at 500 servers; when a focus filter is set, fetch the matching servers.
+  useEffect(() => {
+    loadData(selectedBU, selectedSubBU, selectedManager, selectedServer);
+  }, [selectedBU, selectedSubBU, selectedManager, selectedServer]);
+
+  // Sub-BU options follow the focused BU (or all sub-BUs when BU is "All").
+  const availableSubBUs = useMemo(() => {
+    const subs = selectedBU === 'all'
+      ? Object.values(buSubMap).flat()
+      : buSubMap[selectedBU] || [];
+    return Array.from(new Set(subs.filter(Boolean))).sort((a, b) => a.localeCompare(b));
+  }, [buSubMap, selectedBU]);
+
+  const loadData = async (bu: string, subBu: string, manager: string, server: string) => {
     setLoading(true);
     try {
-      const res = await api.getServers({ limit: 500 });
+      const res = await api.getServers({
+        limit: 500,
+        business_unit: bu === 'all' ? undefined : bu,
+        sub_business_unit: subBu === 'all' ? undefined : subBu,
+        manager: manager === 'all' ? undefined : manager,
+        vm: server || undefined,
+      });
       setServers(res.items);
-      const bus = Array.from(new Set(res.items.map(s => s.business_unit).filter(Boolean)));
-      setAllBUs(bus);
     } catch (err) {
       console.error('Failed to load servers for graph:', err);
     } finally {
@@ -293,15 +360,30 @@ const OwnershipExplorerInternal: React.FC<OwnershipExplorerViewProps> = ({
     });
     setShowConnections(true);
     setSelectedBU('all');
+    setSelectedSubBU('all');
+    setSelectedManager('all');
+    setSelectedServer('');
     setSelectedNode(null);
     setVisualizationMode('radial');
   };
 
-  // Filter servers if a specific BU is selected
+  const serverOptions = scopedServerNames ?? allServerNames;
+  // Only apply the typed server once it is an exact known VM name.
+  const [serverDraft, setServerDraft] = useState<string>('');
+  useEffect(() => { setServerDraft(selectedServer); }, [selectedServer]);
+
+  // Filter servers by the focused BU / Sub-BU / Manager / Server
   const activeServers = useMemo(() => {
-    if (selectedBU === 'all') return servers;
-    return servers.filter(s => (s.business_unit || '').toLowerCase() === selectedBU.toLowerCase());
-  }, [servers, selectedBU]);
+    return servers.filter(s =>
+      (selectedBU === 'all' || (s.business_unit || '').toLowerCase() === selectedBU.toLowerCase()) &&
+      (selectedSubBU === 'all' || (s.sub_business_unit || '').toLowerCase() === selectedSubBU.toLowerCase()) &&
+      (selectedManager === 'all' ||
+        (selectedManager === 'Unassigned'
+          ? !(s.manager || '').trim()
+          : (s.manager || '').toLowerCase() === selectedManager.toLowerCase())) &&
+      (!selectedServer || (s.vm || '').toLowerCase() === selectedServer.toLowerCase()),
+    );
+  }, [servers, selectedBU, selectedSubBU, selectedManager, selectedServer]);
 
   // Main Cytoscape Graph Building & Positioning
   useEffect(() => {
@@ -360,19 +442,17 @@ const OwnershipExplorerInternal: React.FC<OwnershipExplorerViewProps> = ({
     // 1. Build Nodes based on active visible types
     // Business Units
     if (visibleTypes.business_unit) {
-      const buMap = new Map<string, { label: string; org?: string; customer?: string }>();
+      const buMap = new Map<string, { label: string; org?: string }>();
       activeServers.forEach(s => {
         const buName = s.business_unit || 'Unassigned BU';
         buMap.set(`bu_${buName}`, {
           label: buName,
           org: s.organisation_short_code,
-          customer: s.customer,
         });
       });
       buMap.forEach((val, id) => {
         addNode(id, val.label, 'business_unit', {
           org: val.org,
-          customer: val.customer,
         });
       });
     }
@@ -785,7 +865,7 @@ const OwnershipExplorerInternal: React.FC<OwnershipExplorerViewProps> = ({
       console.error('Error initializing Cytoscape graph:', err);
       setGraphError(err?.message || 'Error configuring topology elements');
     }
-  }, [servers, visibleTypes, selectedBU, showConnections]);
+  }, [servers, visibleTypes, selectedBU, selectedSubBU, showConnections]);
 
   // Smooth layout repositioning when switching between Radial Orbit and Linear Flow without destroying the graph instance
   useEffect(() => {
@@ -911,13 +991,71 @@ const OwnershipExplorerInternal: React.FC<OwnershipExplorerViewProps> = ({
             <span className="text-[12px] font-mono text-[var(--text-secondary)] uppercase font-semibold">BU:</span>
             <select
               value={selectedBU}
-              onChange={e => setSelectedBU(e.target.value)}
+              onChange={e => { setSelectedBU(e.target.value); setSelectedSubBU('all'); }}
               className="bg-transparent text-slate-200 text-[14px] font-mono focus:outline-none cursor-pointer max-w-[95px] truncate"
               title="Focus Business Unit"
             >
               <option value="all" className="bg-[var(--surface-2)]">All</option>
               {allBUs.map(bu => (
                 <option key={bu} value={bu} className="bg-[var(--surface-2)]">{bu}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* Focus Sub-BU Dropdown */}
+          <div className="flex items-center gap-1 bg-white/5 border border-white/10 px-2 py-1 rounded-lg shrink-0">
+            <span className="text-[12px] font-mono text-[var(--text-secondary)] uppercase font-semibold">Sub-BU:</span>
+            <select
+              value={selectedSubBU}
+              onChange={e => setSelectedSubBU(e.target.value)}
+              className="bg-transparent text-slate-200 text-[14px] font-mono focus:outline-none cursor-pointer max-w-[95px] truncate"
+              title="Focus Sub-Business Unit"
+            >
+              <option value="all" className="bg-[var(--surface-2)]">All</option>
+              {availableSubBUs.map(sub => (
+                <option key={sub} value={sub} className="bg-[var(--surface-2)]">{sub}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* Focus Server (type to search, pick a VM) */}
+          <div className="flex items-center gap-1 bg-white/5 border border-white/10 px-2 py-1 rounded-lg shrink-0">
+            <span className="text-[12px] font-mono text-[var(--text-secondary)] uppercase font-semibold">Server:</span>
+            <input
+              list="ownership-server-options"
+              value={serverDraft}
+              onChange={e => {
+                const value = e.target.value;
+                setServerDraft(value);
+                if (value === '') setSelectedServer('');
+                else if (serverOptions.includes(value)) setSelectedServer(value);
+              }}
+              placeholder="All"
+              className="bg-transparent text-slate-200 text-[14px] font-mono focus:outline-none w-[95px] placeholder:text-slate-300"
+              title="Focus Server (type to search)"
+            />
+            <datalist id="ownership-server-options">
+              {serverOptions
+                .filter(name => !serverDraft || name.toLowerCase().includes(serverDraft.toLowerCase()))
+                .slice(0, 200)
+                .map(name => (
+                <option key={name} value={name} />
+              ))}
+            </datalist>
+          </div>
+
+          {/* Focus Manager Dropdown */}
+          <div className="flex items-center gap-1 bg-white/5 border border-white/10 px-2 py-1 rounded-lg shrink-0">
+            <span className="text-[12px] font-mono text-[var(--text-secondary)] uppercase font-semibold">Manager:</span>
+            <select
+              value={selectedManager}
+              onChange={e => { setSelectedManager(e.target.value); setSelectedServer(''); }}
+              className="bg-transparent text-slate-200 text-[14px] font-mono focus:outline-none cursor-pointer max-w-[95px] truncate"
+              title="Focus Manager"
+            >
+              <option value="all" className="bg-[var(--surface-2)]">All</option>
+              {allManagers.map(m => (
+                <option key={m} value={m} className="bg-[var(--surface-2)]">{m}</option>
               ))}
             </select>
           </div>
@@ -1286,10 +1424,6 @@ const OwnershipExplorerInternal: React.FC<OwnershipExplorerViewProps> = ({
                     <div className="flex justify-between">
                       <span className="text-[var(--text-secondary)]">Org Code:</span>
                       <span className="font-mono text-purple-300">{selectedNode.extra?.org || 'N/A'}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-[var(--text-secondary)]">Customer:</span>
-                      <span className="text-slate-200">{selectedNode.extra?.customer || 'N/A'}</span>
                     </div>
                   </div>
                 </div>

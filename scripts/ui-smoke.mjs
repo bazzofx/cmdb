@@ -123,7 +123,7 @@ const views = [
   { label: 'Overview', marker: 'Infrastructure Overview' },
   { label: 'Inventory', marker: 'SERVER INFRASTRUCTURE INVENTORY' },
   { label: 'Business Units', marker: 'BUSINESS UNIT' },
-  { label: '4_Product', marker: 'PRODUCT' },
+  { label: 'Products', marker: 'PRODUCT' },
   { label: 'Ownership', marker: 'OWNERSHIP' },
   { label: 'Infrastructure Map', marker: 'INFRASTRUCTURE' },
   { label: 'Incidents', marker: 'INCIDENT' },

@@ -69,8 +69,7 @@ export const BusinessUnitsView: React.FC<BusinessUnitsViewProps> = ({
   const filteredBUs = buList.filter(
     b =>
       b.name.toLowerCase().includes(search.toLowerCase()) ||
-      b.organisation_short_code.toLowerCase().includes(search.toLowerCase()) ||
-      b.customer.toLowerCase().includes(search.toLowerCase())
+      b.organisation_short_code.toLowerCase().includes(search.toLowerCase())
   );
 
   const detailServers: ServerRecord[] = selectedBuDetail?.servers ?? [];
@@ -185,11 +184,6 @@ export const BusinessUnitsView: React.FC<BusinessUnitsViewProps> = ({
                         {bu.organisation_short_code && (
                           <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-purple-500/15 text-purple-300 border border-purple-500/30">
                             {bu.organisation_short_code}
-                          </span>
-                        )}
-                        {bu.customer && (
-                          <span className="text-[11px] text-slate-400">
-                            Cust: {bu.customer}
                           </span>
                         )}
                       </div>

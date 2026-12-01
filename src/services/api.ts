@@ -60,6 +60,32 @@ const query = (params: Record<string, string | number | undefined>): string => {
 // Response shapes reused by views
 // ---------------------------------------------------------------------------
 
+export interface TopologyHostGroup {
+  host: string;
+  datacenter: string;
+  vm_count: number;
+  powered_on: number;
+  business_units: string[];
+}
+
+export interface TopologyHostsResponse {
+  total_hosts: number;
+  total_vms: number;
+  page: number;
+  limit: number;
+  total_pages: number;
+  items: TopologyHostGroup[];
+}
+
+export interface TopologyHostVmsResponse {
+  host: string;
+  total: number;
+  page: number;
+  limit: number;
+  total_pages: number;
+  items: ServerRecord[];
+}
+
 export interface ServerListResponse {
   items: ServerRecord[];
   total: number;
@@ -82,7 +108,6 @@ export interface BusinessUnitSummary {
   name: string;
   organisation_short_code: string;
   organisation_abbreviated: string;
-  customer: string;
   total_servers: number;
   powered_on_servers: number;
   sub_business_units_count: number;
@@ -189,12 +214,26 @@ export const api = {
   // Stats
   getStats: () => request<DashboardMetrics>('/stats', { failure: 'Failed to fetch stats' }),
 
-  // Products (4_Product) — unparameterised aggregation
+  // Products — unparameterised aggregation
   getProducts: () => request<ProductSummary[]>('/products', { failure: 'Failed to fetch products' }),
 
   // Servers
   getServers: (params: Record<string, string | number | undefined> = {}) =>
     request<ServerListResponse>(`/servers?${query(params)}`, { failure: 'Failed to fetch servers' }),
+
+  getTopologyHosts: (params: { q?: string; page?: number; limit?: number } = {}) =>
+    request<TopologyHostsResponse>(`/topology/hosts?${query(params)}`, { failure: 'Failed to fetch topology hosts' }),
+
+  getTopologyHostVms: (host: string, page: number, limit = 5) =>
+    request<TopologyHostVmsResponse>(`/topology/hosts/vms?${query({ host, page, limit })}`, {
+      failure: 'Failed to fetch hosted VMs',
+    }),
+
+  getServerFacets: () =>
+    request<{ total: number; facets: Record<string, Array<{ value: string; count: number }>> }>(
+      '/servers/facets',
+      { failure: 'Failed to fetch filter options' },
+    ),
 
   clearAllServers: () =>
     request<{ success: boolean; deleted_count: number }>('/servers', { method: 'DELETE', failure: 'Failed to clear servers' }),

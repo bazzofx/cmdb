@@ -38,7 +38,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = parseInt(process.env.PORT || '3001', 10);
-const CSV_SOURCE_FILE = path.resolve(__dirname, 'public/assets/aistudio/MOCKUP_CSM_Servers_-_Copy_c00cddf2.csv');
+const CSV_SOURCE_FILE = path.resolve(__dirname, 'example/FinalDataBase.csv');
 const AUDIT_LOG_LIMIT = Math.max(500, parseInt(process.env.AUDIT_LOG_LIMIT || '5000', 10) || 5000);
 
 /**
@@ -104,7 +104,11 @@ export function cleanString(val: any): string {
 
 /** Parses a comma-separated query parameter into normalised match values. */
 export function parseFilterList(value: string): string[] {
-  return value.split(',').map(item => cleanString(item).toLowerCase()).filter(Boolean);
+  const whole = cleanString(value).toLowerCase();
+  const parts = value.split(',').map(item => cleanString(item).toLowerCase()).filter(Boolean);
+  // Also keep the whole string so a single option that itself contains commas
+  // (e.g. an annotation or status text) still matches exactly.
+  return whole && parts.length > 1 ? [whole, ...parts] : parts;
 }
 
 /** Case-insensitive equality against one or more candidate fields. */
@@ -133,7 +137,6 @@ const SERVER_SEARCH_FIELDS: Array<(server: ServerRecord) => string | undefined> 
   server => server.primary_ip_address,
   server => server.manager,
   server => server.email,
-  server => server.customer,
   server => server.business_unit,
   server => server.sub_business_unit,
   server => server.product,
@@ -190,7 +193,6 @@ export function sanitizeServerRecord(record: Partial<ServerRecord>): ServerRecor
     environment: cleanString(record.environment),
     manager: cleanString(record.manager),
     email: cleanString(record.email).toLowerCase(),
-    customer: cleanString(record.customer),
     power_state: cleanString(record.power_state) || 'poweredOn',
     dns_name: cleanString(record.dns_name),
     primary_ip_address: cleanString(record.primary_ip_address),
@@ -258,16 +260,8 @@ function seedFromDefaultCsv(): number {
   if (fs.existsSync(CSV_SOURCE_FILE)) {
     csvContent = fs.readFileSync(CSV_SOURCE_FILE, 'utf-8');
   } else {
-    csvContent = `Host,VM,Support Team,Environment,Manager,Email,Customer,PowerState,DNS Name,Primary IP Address,EFI Secure boot,Annotation,1_BusinessUnit,2_SubBusinessUnit,4_Product,5_Function,6_Environmen,7_OrganisationShortCode,8_OrganisationAbbreviated,Datacenter,Network #1,Network #2,Network #3
-br1-sse-esx-02.prd.local,br1-VM-SSS-1,UK,SSE,Mr Mine,mr.mime@pokemon.com,Central,poweredOn,ADC-BUILD-VM,172.29.100.115,TRUE,,CENTRAL,CST,Pulse VTM,TBA,,NECSWS,Central,UK1-SSE-DC1,WEB-DEPLOY-NET,CORP-DMZ-NET,
-br1-sse-esx-23.prd.local,br2-VM-SSS-2,UK,SPSE,John Lennon,John.Lennon@acme.com,BRICK,poweredOn,ah-p-dc01.ahnecsws.internal,10.200.68.91,TRUE,,Macs,Housing,NDM,Domain Controler,,BRK,BRICK,UK1-SSE-DC1,DC2-PROD-VLAN-4721,OPS-USER-ADMIN-ISOLATED,
-br1-sse-esx-23.prd.local,br1-VM-SSS-3,UK,SPSE,John Lennon,John.Lennon@acme.com,BRICK,poweredOn,AH-PRD-V-AD01.ANCH.CORP.ROOT.LOCAL,10.200.68.76,FALSE,,Macs,Housing,Housing,Active Directory,,BRK,BRICK,UK1-SSE-DC1,ADMIN-OPS-ISOLATED,LON-DC3-PROD-5824,
-br1-sse-esx-23.prd.local,br2-VM-SSS-4,UK,SPSE,John Lennon,John.Lennon@acme.com,BRICK,poweredOn,AH-PRD-V-AD02.ANCH.CORP.ROOT.LOCAL,10.200.68.77,FALSE,,Macs,Housing,Housing,Active Directory,,BRK,BRICK,UK1-SSE-DC1,ADMIN-OPS-ISOLATED,LON-DC3-PROD-5824,
-br1-sse-esx-04.prd.local,br1-VM-SSS-5,UK,SPSE,Leticia Camargo,Leticia.Camargo@month.com,Laggon,poweredOn,AH-PRD-V-IS01.ANCH.CORP.ROOT.LOCAL,152.114.118.226,TRUE,,KFC,Kitched,NDM,TBA,,LG,Laggon,UK1-SSE-DC1,DC2-GUEST-MGMT,LON-DC3-PROD-5824,
-br1-sse-esx-23.prd.local,br1-VM-SSS-6,UK,SPSE,Leticia Camargo,Leticia.Camargo@month.com,Laggon,poweredOn,AH-PREP-ENT01.ANCH.CORP.ROOT.LOCAL,10.200.68.82,TRUE,Build in progress - RW,Local Government,Housing,NDM,Enterprise Server,,LG,Brich Stone,UK1-SSE-DC1,MGMT-MONITOR-NET,LON-DC3-PROD-5824,SECURE-BACKUP-NET
-br1-sse-esx-05.prd.local,br2-VM-SSS-7,UK,SPSE,Louver Call,Louver.call@humming.com,Brich Stone,poweredOn,AH-P-SQL01.ahnecsws.internal,152.114.120.6,TRUE,,Local Government,Housing,NDM,Database Server,,BS,Brich Stone,UK1-SSE-DC1,DC2-PROD-VLAN-4721,OPS-USER-ADMIN-ISOLATED,SECURE-BACKUP-NET
-br1-sse-esx-06.prd.local,br1-VM-SSS-8,UK,SPSE,Louver Call,Louver.call@humming.com,Brich Stone,poweredOn,AH-T-ENT01.ahnecsws.internal,152.114.114.216,TRUE,,Local Government,Housing,NDM,NDM Application Server,,BS,,UK1-SSE-DC1,DC2-PROD-VLAN-4721,OPS-USER-ADMIN-ISOLATED,
-br1-sse-esx-09.prd.local,br1-VM-SSS-9,UK,SPSE,Louver Call,Louver.call@humming.com,Ameriton,poweredOn,ANCH-VM-APP01,152.114.115.230,FALSE,,Local Government,Housing,Housing,ORDS Server,,AMT,Ameriton,UK1-SSE-DC1,ADMIN-OPS-ISOLATED,LON-DC3-PROD-5824,`;
+    csvContent = `Host,VM,Support Team,Environment,Manager,Email,PowerState,DNS Name,Primary IP Address,EFI Secure boot,Annotation,BusinessUnit,SubBusinessUnit,Product,Function,Initials,OrganisationAbbreviated,Datacenter,Network #1,Network #2,Network #3,OS,Data Source,Status,SWG Check,Engineer Notes
+uk2-sse-esx-06.mgmt.local,OVIS-VM-BO01,UK,SSE,Chloe Wheeler,Chloe.Wheeler@acme.com,poweredOn,OVIS-VM-BO01.NECOVIS.INTERNAL,10.249.250.17,TRUE,,Local Government,Housing,Business Objects,Database Server,OVIS,One Vision Housing,UK2-SSE-DC1,OVIS Production-1508,NPS-Guest-MGMT-Isolated,,Microsoft Windows Server 2019 (64-bit),VCenter,GOOD,PASS,`;
   }
 
   const servers = parseCsvToServers(csvContent);
@@ -351,7 +345,7 @@ br1-sse-esx-09.prd.local,br1-VM-SSS-9,UK,SPSE,Louver Call,Louver.call@humming.co
   const import_history = [
     {
       id: crypto.randomUUID(),
-      filename: 'MOCKUP_CSM_Servers_-_Copy_c00cddf2.csv',
+      filename: 'FinalDataBase.csv',
       import_date: new Date().toISOString(),
       user: 'System Provisioner',
       strategy: 'insert',
@@ -372,25 +366,82 @@ br1-sse-esx-09.prd.local,br1-VM-SSS-9,UK,SPSE,Louver Call,Louver.call@humming.co
 
 
 
+/**
+ * Single source of truth for CSV header -> ServerRecord field mapping.
+ * The first alias is the canonical FinalDataBase.csv header; the rest are
+ * tolerated variants (legacy / database-style names). Matching ignores case,
+ * spaces, '#', '_' and other punctuation, so "EFI Secure boot" == "efi_secure_boot".
+ */
+export const CSV_FIELD_HEADERS = {
+  host: ['Host'],
+  vm: ['VM'],
+  support_team: ['Support Team'],
+  environment: ['Environment', 'business_environment'],
+  manager: ['Manager'],
+  email: ['Email'],
+  power_state: ['PowerState', 'Power State'],
+  dns_name: ['DNS Name'],
+  primary_ip_address: ['Primary IP Address', 'Primary IP'],
+  efi_secure_boot: ['EFI Secure boot'],
+  annotation: ['Annotation'],
+  business_unit: ['BusinessUnit', 'Business Unit'],
+  sub_business_unit: ['SubBusinessUnit', 'Sub Business Unit'],
+  product: ['Product'],
+  function: ['Function'],
+  initials: ['Initials', 'organisation_short_code'],
+  organisation_abbreviated: ['OrganisationAbbreviated', 'Organisation Abbreviated'],
+  datacenter: ['Datacenter', 'Data Center'],
+  network_1: ['Network #1'],
+  network_2: ['Network #2'],
+  network_3: ['Network #3'],
+  os: ['OS'],
+  source: ['Data Source', 'Source'],
+  status: ['Status'],
+  swg_check: ['SWG Check'],
+  engineer_notes: ['Engineer Notes'],
+  // Optional columns not in FinalDataBase.csv but still accepted when present.
+  support_team_lookup_csm: ['Support Team LookUP CSM'],
+  team: ['Team'],
+  service: ['Service'],
+  total_servers_to_patch: ['Total Servers to Patch'],
+} as const satisfies Record<string, readonly string[]>;
+
+export type CsvField = keyof typeof CSV_FIELD_HEADERS;
+
+const normalizeHeader = (h: string): string => cleanString(h).toLowerCase().replace(/[^a-z0-9]/g, '');
+
+const HEADER_TO_FIELD: Map<string, CsvField> = (() => {
+  const map = new Map<string, CsvField>();
+  for (const [field, aliases] of Object.entries(CSV_FIELD_HEADERS) as Array<[CsvField, readonly string[]]>) {
+    for (const alias of aliases) {
+      const key = normalizeHeader(alias);
+      if (!map.has(key)) map.set(key, field);
+    }
+  }
+  return map;
+})();
+
+/** Maps each detected CSV header to a ServerRecord field (unknown headers are omitted). */
+export function suggestColumnMapping(headers: string[]): Record<string, string> {
+  const mapping: Record<string, string> = {};
+  for (const h of headers) {
+    const field = HEADER_TO_FIELD.get(normalizeHeader(h));
+    if (field) mapping[h] = field;
+  }
+  return mapping;
+}
+
 // CSV Parser Helper with support for quoted strings and clean mapping
 export function parseCsvToServers(csvText: string): ServerRecord[] {
   const lines = csvText.split(/\r?\n/).filter(line => line.trim().length > 0);
   if (lines.length < 2) return [];
 
-  // Parse header line respecting commas inside quotes if any
-  const headers = parseCsvLine(lines[0]);
-  const headerMap: Record<string, number> = {};
-  headers.forEach((h, idx) => {
-    headerMap[h.trim()] = idx;
+  // field -> column index, resolved once from the header row
+  const fieldIndex = new Map<CsvField, number>();
+  parseCsvLine(lines[0]).forEach((h, idx) => {
+    const field = HEADER_TO_FIELD.get(normalizeHeader(h));
+    if (field && !fieldIndex.has(field)) fieldIndex.set(field, idx);
   });
-
-  const getCol = (cols: string[], name: string): string => {
-    const idx = headerMap[name];
-    if (idx !== undefined && cols[idx] !== undefined) {
-      return cleanString(cols[idx]);
-    }
-    return '';
-  };
 
   const records: ServerRecord[] = [];
   const now = new Date().toISOString();
@@ -399,58 +450,55 @@ export function parseCsvToServers(csvText: string): ServerRecord[] {
     const cols = parseCsvLine(lines[i]);
     if (cols.length === 0 || cols.every(c => c.trim() === '')) continue;
 
-    const host = getCol(cols, 'Host');
-    const vm = getCol(cols, 'VM');
-    const secureBootRaw = getCol(cols, 'EFI Secure boot').toUpperCase();
+    const get = (field: CsvField): string => {
+      const idx = fieldIndex.get(field);
+      return idx !== undefined && cols[idx] !== undefined ? cleanString(cols[idx]) : '';
+    };
+
+    const secureBootRaw = get('efi_secure_boot').toUpperCase();
     let efi_secure_boot: boolean | null = null;
     if (secureBootRaw === 'TRUE') efi_secure_boot = true;
     else if (secureBootRaw === 'FALSE') efi_secure_boot = false;
 
-    const email = getCol(cols, 'Email').toLowerCase();
+    const totalToPatchRaw = get('total_servers_to_patch');
+    const totalToPatch = totalToPatchRaw && Number.isFinite(Number(totalToPatchRaw)) ? Number(totalToPatchRaw) : null;
 
-    // Map source column "6_Environmen" or "business_environment"
-    const businessEnv = getCol(cols, '6_Environmen') || getCol(cols, 'business_environment') || getCol(cols, 'Environment');
+    const initials = get('initials');
 
     const record: ServerRecord = {
       id: crypto.randomUUID(),
-      host,
-      vm,
-      support_team: getCol(cols, 'Support Team'),
-      support_team_lookup_csm: getCol(cols, 'Support Team LookUP CSM') || getCol(cols, 'Support Team Lookup CSM'),
-      team: getCol(cols, 'Team'),
-      service: getCol(cols, 'Service'),
-      initials: getCol(cols, 'Initials'),
-      total_servers_to_patch: (() => {
-        const raw = getCol(cols, 'Total Servers to Patch') || getCol(cols, 'Total Servers To Patch');
-        if (!raw) return null;
-        const value = Number(raw);
-        return Number.isFinite(value) ? value : null;
-      })(),
-      engineer_notes: getCol(cols, 'Engineer Notes'),
-      status: getCol(cols, 'Status'),
-      swg_check: getCol(cols, 'SWG Check'),
-      source: getCol(cols, 'Source') || getCol(cols, 'Data Source'),
-      environment: getCol(cols, 'Environment'),
-      manager: getCol(cols, 'Manager'),
-      email,
-      customer: getCol(cols, 'Customer'),
-      power_state: getCol(cols, 'PowerState') || 'poweredOn',
-      dns_name: getCol(cols, 'DNS Name'),
-      primary_ip_address: getCol(cols, 'Primary IP Address'),
+      host: get('host'),
+      vm: get('vm'),
+      support_team: get('support_team'),
+      support_team_lookup_csm: get('support_team_lookup_csm'),
+      team: get('team'),
+      service: get('service'),
+      initials,
+      total_servers_to_patch: totalToPatch,
+      engineer_notes: get('engineer_notes'),
+      status: get('status'),
+      swg_check: get('swg_check'),
+      source: get('source'),
+      environment: get('environment'),
+      manager: get('manager'),
+      email: get('email').toLowerCase(),
+      power_state: get('power_state') || 'poweredOn',
+      dns_name: get('dns_name'),
+      primary_ip_address: get('primary_ip_address'),
       efi_secure_boot,
-      annotation: getCol(cols, 'Annotation'),
-      business_unit: getCol(cols, '1_BusinessUnit') || getCol(cols, 'business_unit') || getCol(cols, 'BusinessUnit'),
-      sub_business_unit: getCol(cols, '2_SubBusinessUnit') || getCol(cols, 'sub_business_unit') || getCol(cols, 'SubBusinessUnit'),
-      product: getCol(cols, '4_Product') || getCol(cols, 'product'),
-      function: getCol(cols, '5_Function') || getCol(cols, 'function'),
-      business_environment: businessEnv,
-      organisation_short_code: getCol(cols, '7_OrganisationShortCode') || getCol(cols, 'organisation_short_code'),
-      organisation_abbreviated: getCol(cols, '8_OrganisationAbbreviated') || getCol(cols, 'organisation_abbreviated') || getCol(cols, 'OrganisationAbbreviated'),
-      datacenter: getCol(cols, 'Datacenter'),
-      network_1: getCol(cols, 'Network #1') || getCol(cols, 'network_1'),
-      network_2: getCol(cols, 'Network #2') || getCol(cols, 'network_2'),
-      network_3: getCol(cols, 'Network #3') || getCol(cols, 'network_3'),
-      os: getCol(cols, 'OS'),
+      annotation: get('annotation'),
+      business_unit: get('business_unit'),
+      sub_business_unit: get('sub_business_unit'),
+      product: get('product'),
+      function: get('function'),
+      business_environment: get('environment'),
+      organisation_short_code: initials,
+      organisation_abbreviated: get('organisation_abbreviated'),
+      datacenter: get('datacenter'),
+      network_1: get('network_1'),
+      network_2: get('network_2'),
+      network_3: get('network_3'),
+      os: get('os'),
       imported_at: now,
       updated_at: now,
     };
@@ -986,7 +1034,6 @@ async function startServer() {
     const {
       business_unit,
       sub_business_unit,
-      customer,
       manager,
       support_team,
       support_team_lookup_csm,
@@ -1010,6 +1057,8 @@ async function startServer() {
       primary_ip_address,
       email,
       dns_name,
+      os,
+      annotation,
       q,
       sort_by = 'host',
       sort_order = 'asc',
@@ -1027,10 +1076,6 @@ async function startServer() {
     if (sub_business_unit) {
       const wanted = parseFilterList(sub_business_unit);
       list = list.filter(s => matchesAnyFilter(wanted, [s.business_unit, s.sub_business_unit]));
-    }
-    if (customer) {
-      const wanted = parseFilterList(customer);
-      list = list.filter(s => matchesAnyFilter(wanted, [s.customer]));
     }
     if (manager) {
       const wanted = parseFilterList(manager);
@@ -1143,6 +1188,14 @@ async function startServer() {
       const wanted = parseFilterList(dns_name);
       list = list.filter(s => matchesAnyFilter(wanted, [s.dns_name]));
     }
+    if (os) {
+      const wanted = parseFilterList(os);
+      list = list.filter(s => matchesAnyFilter(wanted, [s.os]));
+    }
+    if (annotation) {
+      const wanted = parseFilterList(annotation);
+      list = list.filter(s => matchesAnyFilter(wanted, [s.annotation]));
+    }
 
     // Global Query inside table
     if (q) {
@@ -1176,7 +1229,98 @@ async function startServer() {
     });
   });
 
-  // 3. GLOBAL SEARCH ENGINE (Section 6: Host, VM, DNS, IP, Manager, Email, Customer, BU, Sub-BU, Product, Function, Datacenter, Network, Support Team, Org Short Code)
+  // 2b. COLUMN FILTER OPTIONS: every distinct value (with counts) per inventory column,
+  // computed over ALL records so the Inventory dropdowns are never truncated.
+  api.get('/servers/facets', (_req: Request, res: Response) => {
+    const servers = db.allServers();
+    const fields: Array<keyof ServerRecord> = [
+      'vm', 'environment', 'business_unit', 'sub_business_unit', 'product', 'function',
+      'support_team', 'support_team_lookup_csm', 'team', 'service', 'initials',
+      'total_servers_to_patch', 'engineer_notes', 'status', 'swg_check', 'source',
+      'manager', 'email', 'primary_ip_address', 'datacenter', 'host', 'power_state',
+      'dns_name', 'annotation', 'os',
+    ];
+    const facets: Record<string, Array<{ value: string; count: number }>> = {};
+    for (const field of fields) {
+      const counts = new Map<string, number>();
+      for (const s of servers) {
+        const raw = s[field];
+        const value = raw === null || raw === undefined ? '' : cleanString(raw);
+        if (value) counts.set(value, (counts.get(value) || 0) + 1);
+      }
+      facets[field] = Array.from(counts, ([value, count]) => ({ value, count }));
+    }
+    facets.secure_boot = [
+      { value: 'TRUE', count: servers.filter(s => s.efi_secure_boot === true).length },
+      { value: 'FALSE', count: servers.filter(s => s.efi_secure_boot === false).length },
+      { value: 'UNKNOWN', count: servers.filter(s => s.efi_secure_boot === null).length },
+    ].filter(o => o.count > 0);
+    res.json({ total: servers.length, facets });
+  });
+
+  // 2c. TOPOLOGY: servers grouped by their Host field (the hypervisor / source host).
+  // Groups are summarised here; each card pulls its VMs 5 at a time from /topology/hosts/vms.
+  const UNKNOWN_HOST = 'Unknown Host';
+  api.get('/topology/hosts', (req: Request, res: Response) => {
+    const q = cleanString(req.query.q).toLowerCase();
+    const page = Math.max(1, parseInt(String(req.query.page ?? '1'), 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(String(req.query.limit ?? '12'), 10) || 12));
+    const servers = db.allServers();
+
+    const groups = new Map<string, { host: string; datacenters: Map<string, number>; vm_count: number; powered_on: number; bus: Set<string> }>();
+    for (const s of servers) {
+      const host = cleanString(s.host) || UNKNOWN_HOST;
+      let g = groups.get(host);
+      if (!g) {
+        g = { host, datacenters: new Map(), vm_count: 0, powered_on: 0, bus: new Set() };
+        groups.set(host, g);
+      }
+      g.vm_count++;
+      if ((s.power_state || '').toLowerCase() === 'poweredon') g.powered_on++;
+      if (s.business_unit) g.bus.add(s.business_unit);
+      if (s.datacenter) g.datacenters.set(s.datacenter, (g.datacenters.get(s.datacenter) || 0) + 1);
+    }
+
+    let list = Array.from(groups.values()).map(g => ({
+      host: g.host,
+      datacenter: Array.from(g.datacenters.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] || '',
+      vm_count: g.vm_count,
+      powered_on: g.powered_on,
+      business_units: Array.from(g.bus).sort(),
+    }));
+    if (q) list = list.filter(g => g.host.toLowerCase().includes(q));
+    list.sort((a, b) => b.vm_count - a.vm_count || a.host.localeCompare(b.host));
+
+    res.json({
+      total_hosts: list.length,
+      total_vms: servers.length,
+      page,
+      limit,
+      total_pages: Math.max(1, Math.ceil(list.length / limit)),
+      items: list.slice((page - 1) * limit, page * limit),
+    });
+  });
+
+  api.get('/topology/hosts/vms', (req: Request, res: Response) => {
+    const host = cleanString(req.query.host);
+    const page = Math.max(1, parseInt(String(req.query.page ?? '1'), 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(String(req.query.limit ?? '5'), 10) || 5));
+    const wanted = host.toLowerCase();
+    const vms = db
+      .allServers()
+      .filter(s => (cleanString(s.host) || UNKNOWN_HOST).toLowerCase() === wanted)
+      .sort((a, b) => (a.vm || '').localeCompare(b.vm || ''));
+    res.json({
+      host,
+      total: vms.length,
+      page,
+      limit,
+      total_pages: Math.max(1, Math.ceil(vms.length / limit)),
+      items: vms.slice((page - 1) * limit, page * limit),
+    });
+  });
+
+  // 3. GLOBAL SEARCH ENGINE (Section 6: Host, VM, DNS, IP, Manager, Email, BU, Sub-BU, Product, Function, Datacenter, Network, Support Team, Org Short Code)
   api.get('/servers/search', (req: Request, res: Response) => {
     const q = ((req.query.q as string) || '').trim().toLowerCase();
     if (!q) {
@@ -1313,7 +1457,6 @@ async function startServer() {
       name: string;
       organisation_short_code: string;
       organisation_abbreviated: string;
-      customer: string;
       total_servers: number;
       powered_on_servers: number;
       sub_business_units: Set<string>;
@@ -1329,7 +1472,6 @@ async function startServer() {
           name: buName,
           organisation_short_code: s.organisation_short_code || '',
           organisation_abbreviated: s.organisation_abbreviated || '',
-          customer: s.customer || '',
           total_servers: 0,
           powered_on_servers: 0,
           sub_business_units: new Set(),
@@ -1349,14 +1491,12 @@ async function startServer() {
       if (s.datacenter) item.datacenters.add(s.datacenter);
       if (!item.organisation_short_code && s.organisation_short_code) item.organisation_short_code = s.organisation_short_code;
       if (!item.organisation_abbreviated && s.organisation_abbreviated) item.organisation_abbreviated = s.organisation_abbreviated;
-      if (!item.customer && s.customer) item.customer = s.customer;
     });
 
     const result = Array.from(buMap.values()).map(b => ({
       name: b.name,
       organisation_short_code: b.organisation_short_code,
       organisation_abbreviated: b.organisation_abbreviated,
-      customer: b.customer,
       total_servers: b.total_servers,
       powered_on_servers: b.powered_on_servers,
       sub_business_units_count: b.sub_business_units.size,
@@ -1422,7 +1562,7 @@ async function startServer() {
     });
   });
 
-  // 6.1 PRODUCTS DIRECTORY (4_Product breakdown)
+  // 6.1 PRODUCTS DIRECTORY (Product breakdown)
   api.get('/products', (req: Request, res: Response) => {
     const servers = db.allServers();
     const map = new Map<string, {
@@ -1431,7 +1571,6 @@ async function startServer() {
       powered_on: number;
       powered_off: number;
       business_units: Set<string>;
-      customers: Set<string>;
       managers: Set<string>;
       ownerMap: Map<string, { name: string; email: string; server_count: number }>;
       functions: Set<string>;
@@ -1451,16 +1590,23 @@ async function startServer() {
       }>;
     }>();
 
+    // Group strictly on the Product field. Names are trimmed and matched
+    // case-insensitively; blank / "Unknown" products fall into one bucket.
+    const UNASSIGNED_PRODUCT = 'Unassigned Product';
+    const productKeys = new Map<string, string>();
     servers.forEach(s => {
-      const p = s.product || 'Unassigned Product';
+      const raw = (s.product || '').trim();
+      const isBlank = !raw || raw.toLowerCase() === 'unknown';
+      const key = isBlank ? UNASSIGNED_PRODUCT : raw.toLowerCase();
+      if (!productKeys.has(key)) productKeys.set(key, isBlank ? UNASSIGNED_PRODUCT : raw);
+      const p = key;
       if (!map.has(p)) {
         map.set(p, {
-          name: p,
+          name: productKeys.get(key)!,
           total_servers: 0,
           powered_on: 0,
           powered_off: 0,
           business_units: new Set(),
-          customers: new Set(),
           managers: new Set(),
           ownerMap: new Map(),
           functions: new Set(),
@@ -1491,7 +1637,6 @@ async function startServer() {
         entry.powered_off++;
       }
       if (s.business_unit) entry.business_units.add(s.business_unit);
-      if (s.customer) entry.customers.add(s.customer);
       if (s.manager) {
         entry.managers.add(s.manager);
         if (!entry.ownerMap.has(s.manager)) {
@@ -1516,14 +1661,17 @@ async function startServer() {
         product_owners: productOwners,
         managers: Array.from(p.managers),
         business_units: Array.from(p.business_units),
-        customers: Array.from(p.customers),
         functions: Array.from(p.functions),
         environments: Array.from(p.environments),
         datacenters: Array.from(p.datacenters),
         server_ids: p.server_ids,
         servers: p.servers,
       };
-    }).sort((a, b) => b.total_servers - a.total_servers);
+    }).sort((a, b) => {
+      // Unassigned bucket always last; named products by server count, then name.
+      if ((a.name === UNASSIGNED_PRODUCT) !== (b.name === UNASSIGNED_PRODUCT)) return a.name === UNASSIGNED_PRODUCT ? 1 : -1;
+      return b.total_servers - a.total_servers || a.name.localeCompare(b.name);
+    });
 
     res.json(result);
   });
@@ -2254,44 +2402,7 @@ async function startServer() {
     const rawHeaders = parseCsvLine(lines[0]);
     const detectedColumns = rawHeaders.map(h => h.trim());
 
-    // Standard mapping recommendations
-    const suggestedMapping: Record<string, string> = {};
-    detectedColumns.forEach(h => {
-      const lower = h.toLowerCase();
-      if (lower === 'host') suggestedMapping[h] = 'host';
-      else if (lower === 'vm') suggestedMapping[h] = 'vm';
-      else if (lower.includes('lookup')) suggestedMapping[h] = 'support_team_lookup_csm';
-      else if (lower === 'team') suggestedMapping[h] = 'team';
-      else if (lower === 'service') suggestedMapping[h] = 'service';
-      else if (lower === 'initials') suggestedMapping[h] = 'initials';
-      else if (lower.includes('total servers') || lower.includes('servers to patch')) suggestedMapping[h] = 'total_servers_to_patch';
-      else if (lower.includes('engineer') && lower.includes('note')) suggestedMapping[h] = 'engineer_notes';
-      else if (lower === 'status') suggestedMapping[h] = 'status';
-      else if (lower.includes('swg')) suggestedMapping[h] = 'swg_check';
-      else if (lower === 'source' || lower === 'data source') suggestedMapping[h] = 'source';
-      else if (lower.includes('support')) suggestedMapping[h] = 'support_team';
-      else if (lower === 'environment') suggestedMapping[h] = 'environment';
-      else if (lower === 'manager') suggestedMapping[h] = 'manager';
-      else if (lower === 'email') suggestedMapping[h] = 'email';
-      else if (lower === 'customer') suggestedMapping[h] = 'customer';
-      else if (lower.includes('power')) suggestedMapping[h] = 'power_state';
-      else if (lower.includes('dns')) suggestedMapping[h] = 'dns_name';
-      else if (lower.includes('ip')) suggestedMapping[h] = 'primary_ip_address';
-      else if (lower.includes('secure') || lower.includes('efi')) suggestedMapping[h] = 'efi_secure_boot';
-      else if (lower.includes('annotation')) suggestedMapping[h] = 'annotation';
-      else if (lower.includes('1_businessunit') || lower === 'business unit' || lower === 'businessunit') suggestedMapping[h] = 'business_unit';
-      else if (lower.includes('2_subbusinessunit') || lower === 'sub business unit' || lower === 'subbusinessunit') suggestedMapping[h] = 'sub_business_unit';
-      else if (lower.includes('4_product') || lower === 'product') suggestedMapping[h] = 'product';
-      else if (lower.includes('5_function') || lower === 'function') suggestedMapping[h] = 'function';
-      else if (lower.includes('6_environmen') || lower === 'business environment') suggestedMapping[h] = 'business_environment';
-      else if (lower.includes('7_organisationshortcode')) suggestedMapping[h] = 'organisation_short_code';
-      else if (lower.includes('8_organisationabbreviated') || lower === 'organisationabbreviated') suggestedMapping[h] = 'organisation_abbreviated';
-      else if (lower === 'datacenter') suggestedMapping[h] = 'datacenter';
-      else if (lower.includes('network #1') || lower === 'network_1') suggestedMapping[h] = 'network_1';
-      else if (lower.includes('network #2') || lower === 'network_2') suggestedMapping[h] = 'network_2';
-      else if (lower.includes('network #3') || lower === 'network_3') suggestedMapping[h] = 'network_3';
-      else if (lower === 'os') suggestedMapping[h] = 'os';
-    });
+    const suggestedMapping = suggestColumnMapping(detectedColumns);
 
     const parsedRows = parseCsvToServers(csv_content);
     const previewRows = parsedRows.slice(0, 20);

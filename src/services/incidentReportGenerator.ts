@@ -104,7 +104,7 @@ export function generateMarkdownReport(data: ReportData): string {
   });
   md += `\n`;
 
-  md += `## 3. Product Workloads (4_Product) Distribution\n\n`;
+  md += `## 3. Product Workloads Distribution\n\n`;
   md += `| Product Platform | Impacted Systems | Proportion |\n`;
   md += `| :--- | :--- | :--- |\n`;
   productBreakdown.forEach(([prod, count]) => {

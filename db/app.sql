@@ -28,7 +28,6 @@ CREATE TABLE IF NOT EXISTS servers (
   environment              TEXT NOT NULL DEFAULT '',
   manager                  TEXT NOT NULL DEFAULT '',
   email                    TEXT NOT NULL DEFAULT '',
-  customer                 TEXT NOT NULL DEFAULT '',
   power_state              TEXT NOT NULL DEFAULT 'poweredOn',
   dns_name                 TEXT NOT NULL DEFAULT '',
   primary_ip_address       TEXT NOT NULL DEFAULT '',
@@ -59,7 +58,6 @@ CREATE UNIQUE INDEX IF NOT EXISTS ux_servers_host_vm  ON servers(lower(host), lo
 CREATE INDEX IF NOT EXISTS idx_servers_bu             ON servers(business_unit);
 CREATE INDEX IF NOT EXISTS idx_servers_sub_bu         ON servers(sub_business_unit);
 CREATE INDEX IF NOT EXISTS idx_servers_manager        ON servers(manager);
-CREATE INDEX IF NOT EXISTS idx_servers_customer       ON servers(customer);
 CREATE INDEX IF NOT EXISTS idx_servers_datacenter     ON servers(datacenter);
 CREATE INDEX IF NOT EXISTS idx_servers_environment    ON servers(environment);
 CREATE INDEX IF NOT EXISTS idx_servers_product        ON servers(product);

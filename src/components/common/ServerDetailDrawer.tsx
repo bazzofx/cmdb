@@ -225,7 +225,6 @@ export const ServerDetailDrawer: React.FC<ServerDetailDrawerProps> = ({
                 <InfoCard label="Environment" value={server.environment} />
                 <InfoCard label="Datacenter" value={server.datacenter} />
                 <InfoCard label="Support Team" value={server.support_team} />
-                <InfoCard label="Customer" value={server.customer} />
               </div>
 
               {/* Organisational Assignment */}
@@ -294,10 +293,6 @@ export const ServerDetailDrawer: React.FC<ServerDetailDrawerProps> = ({
                   <div>
                     <span className="text-slate-400 block text-[11px]">Technical Support Team</span>
                     <span className="text-white font-medium">{server.support_team || 'Unassigned'}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block text-[11px]">Assigned Customer / Account</span>
-                    <span className="text-white font-medium">{server.customer || 'Internal'}</span>
                   </div>
                   <div>
                     <span className="text-slate-400 block text-[11px]">Responsible Business Unit</span>

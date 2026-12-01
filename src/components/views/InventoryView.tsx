@@ -30,7 +30,6 @@ const COLUMN_LABELS: Record<string, string> = {
     environment: 'Env',
     business_unit: 'Business Unit',
     sub_business_unit: 'Sub-BU',
-    customer: 'Customer',
     product: 'Product',
     function: 'Function',
     support_team: 'Support Team',
@@ -54,6 +53,9 @@ const COLUMN_LABELS: Record<string, string> = {
     annotation: 'Annotation',
     os: 'OS',
 };
+
+// Columns like VM or IP have thousands of distinct values; render a capped, searchable slice.
+const MAX_DROPDOWN_OPTIONS = 200;
 
 interface InventoryViewProps {
   initialFilters?: Record<string, string>;
@@ -96,7 +98,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const [activeHeaderDropdown, setActiveHeaderDropdown] = useState<string | null>(null);
   const [columnSearchQuery, setColumnSearchQuery] = useState<string>('');
-  const [allServers, setAllServers] = useState<ServerRecord[]>([]);
+  const [totalRecords, setTotalRecords] = useState(0);
+  const [facets, setFacets] = useState<Record<string, Array<{ value: string; count: number }>>>({});
 
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -129,7 +132,6 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     environment: true,
     business_unit: true,
     sub_business_unit: true,
-    customer: true,
     product: true,
     function: true,
     support_team: true,
@@ -154,50 +156,37 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     os: false,
   });
 
-  // Load full server list on mount to compute column options and counts
+  // Distinct filter values (with counts) for every column, computed server-side
+  // over ALL records so dropdowns list every available option.
   useEffect(() => {
-    api.getServers({ limit: 1000 }).then(res => {
-      const all = res.items;
-      setAllServers(all);
-    });
+    api.getServerFacets()
+      .then(res => {
+        setFacets(res.facets);
+        setTotalRecords(res.total);
+      })
+      .catch(err => console.error('Failed to load filter options:', err));
   }, []);
 
-  // Distinct options and per-option counts for every column, computed once
-  // per dataset instead of on every render/header.
   const columnOptions = useMemo(() => {
+    const secureLabels: Record<string, string> = {
+      TRUE: 'Enabled (Compliant)',
+      FALSE: 'Disabled (Attention Required)',
+      UNKNOWN: 'Unknown / Missing',
+    };
     const options: Record<string, Array<{ value: string; label: string; count: number }>> = {};
     for (const colKey of Object.keys(COLUMN_LABELS)) {
-      const counts = new Map<string, number>();
-      for (const server of allServers) {
-        const value =
-          colKey === 'efi_secure_boot'
-            ? server.efi_secure_boot === true
-              ? 'TRUE'
-              : server.efi_secure_boot === false
-                ? 'FALSE'
-                : 'UNKNOWN'
-            : String((server as any)[colKey] || '').trim();
-        if (value) counts.set(value, (counts.get(value) || 0) + 1);
-      }
-      options[colKey] = Array.from(counts.entries())
-        .map(([value, count]) => ({
+      const source = facets[colKey === 'efi_secure_boot' ? 'secure_boot' : colKey] ?? [];
+      options[colKey] = source
+        .map(({ value, count }) => ({
           value,
-          label:
-            colKey === 'efi_secure_boot'
-              ? value === 'TRUE'
-                ? 'Enabled (Compliant)'
-                : value === 'FALSE'
-                  ? 'Disabled (Attention Required)'
-                  : 'Unknown / Missing'
-              : value,
+          label: colKey === 'efi_secure_boot' ? secureLabels[value] ?? value : value,
           count,
         }))
         .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
     }
     options.secure_boot = options.efi_secure_boot;
-    const unassignedManagerCount = allServers.filter(
-      server => !String(server.manager || '').trim(),
-    ).length;
+    const withManager = (options.manager ?? []).reduce((n, o) => n + o.count, 0);
+    const unassignedManagerCount = totalRecords - withManager;
     if (unassignedManagerCount > 0) {
       options.manager = [
         ...(options.manager ?? []),
@@ -205,11 +194,11 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       ].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
     }
     return options;
-  }, [allServers]);
+  }, [facets, totalRecords]);
 
   const getColumnOptions = (colKey: string) => columnOptions[colKey] ?? [];
 
-  // Sync when initialFilters changes (e.g. from Navbar 4_Product quick section or external navigation)
+  // Sync when initialFilters changes (e.g. from Navbar Product quick section or external navigation)
   useEffect(() => {
     if (initialFilters !== undefined) {
       setFilters(initialFilters);
@@ -321,7 +310,6 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       'Env',
       'Business Unit',
       'Sub-BU',
-      'Customer',
       'Product',
       'Function',
       'Support Team',
@@ -350,7 +338,6 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       s.environment || '',
       s.business_unit || '',
       s.sub_business_unit || '',
-      s.customer || '',
       s.product || '',
       s.function || '',
       s.support_team || '',
@@ -563,7 +550,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 {filteredOptions.length === 0 ? (
                   <div className="p-2 text-center text-[10px] text-slate-500">No matching options</div>
                 ) : (
-                  filteredOptions.map((opt) => {
+                  filteredOptions.slice(0, MAX_DROPDOWN_OPTIONS).map((opt) => {
                     const isSelected = filters[fKey] === opt.value;
                     return (
                       <button
@@ -595,6 +582,11 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                       </button>
                     );
                   })
+                )}
+                {filteredOptions.length > MAX_DROPDOWN_OPTIONS && (
+                  <div className="p-2 text-center text-[10px] text-slate-500">
+                    Showing {MAX_DROPDOWN_OPTIONS} of {filteredOptions.length} options — type above to narrow
+                  </div>
                 )}
               </div>
             </div>
@@ -792,7 +784,6 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 {visibleColumns.environment && renderColumnHeader('environment', 'Env')}
                 {visibleColumns.business_unit && renderColumnHeader('business_unit', 'Business Unit')}
                 {visibleColumns.sub_business_unit && renderColumnHeader('sub_business_unit', 'Sub-BU')}
-                {visibleColumns.customer && renderColumnHeader('customer', 'Customer')}
                 {visibleColumns.product && renderColumnHeader('product', 'Product')}
                 {visibleColumns.function && renderColumnHeader('function', 'Function')}
                 {visibleColumns.support_team && renderColumnHeader('support_team', 'Support Team')}
@@ -877,13 +868,6 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                       {visibleColumns.sub_business_unit && (
                         <td className="p-3 text-slate-300">
                           {server.sub_business_unit || <span className="text-slate-600">—</span>}
-                        </td>
-                      )}
-
-                      {/* 5. Customer */}
-                      {visibleColumns.customer && (
-                        <td className="p-3 text-slate-300">
-                          {server.customer || '—'}
                         </td>
                       )}
 

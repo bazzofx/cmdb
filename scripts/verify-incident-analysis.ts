@@ -41,7 +41,6 @@ const servers: ServerRecord[] = ['s1', 's2', 's3'].map((id, index) => ({
   environment: 'SSE',
   manager: index === 2 ? '' : 'Manager A',
   email: 'owner@example.com',
-  customer: 'Central',
   power_state: 'poweredOn',
   dns_name: '',
   primary_ip_address: `10.0.0.${index}`,

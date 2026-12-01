@@ -257,7 +257,7 @@ export class Store {
     this.app.prepare(
       `INSERT INTO servers
         (id, host, vm, support_team, support_team_lookup_csm, team, service, initials, total_servers_to_patch,
-         engineer_notes, status, swg_check, source, environment, manager, email, customer, power_state,
+         engineer_notes, status, swg_check, source, environment, manager, email, power_state,
          dns_name, primary_ip_address, efi_secure_boot, annotation,
          business_unit, business_unit_id, sub_business_unit, sub_business_unit_id,
          product, product_id, function, business_environment,
@@ -265,10 +265,10 @@ export class Store {
          datacenter, datacenter_id, network_1, network_2, network_3,
          os,
          imported_at, updated_at, source_record_hash, is_missing_from_source)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
     ).run(
       s.id, s.host, s.vm, s.support_team, s.support_team_lookup_csm ?? '', s.team ?? '', s.service ?? '', s.initials ?? '', s.total_servers_to_patch ?? null,
-      s.engineer_notes ?? '', s.status ?? '', s.swg_check ?? '', s.source ?? '', s.environment, s.manager, s.email, s.customer,
+      s.engineer_notes ?? '', s.status ?? '', s.swg_check ?? '', s.source ?? '', s.environment, s.manager, s.email,
       s.power_state, s.dns_name, s.primary_ip_address, toInt(s.efi_secure_boot), s.annotation,
       s.business_unit, s.business_unit_id ?? null, s.sub_business_unit, s.sub_business_unit_id ?? null,
       s.product, s.product_id ?? null, s.function, s.business_environment,
@@ -283,7 +283,7 @@ export class Store {
     this.app.prepare(
       `UPDATE servers SET
          host = ?, vm = ?, support_team = ?, support_team_lookup_csm = ?, team = ?, service = ?, initials = ?, total_servers_to_patch = ?,
-         engineer_notes = ?, status = ?, swg_check = ?, source = ?, environment = ?, manager = ?, email = ?, customer = ?,
+         engineer_notes = ?, status = ?, swg_check = ?, source = ?, environment = ?, manager = ?, email = ?,
          power_state = ?, dns_name = ?, primary_ip_address = ?, efi_secure_boot = ?, annotation = ?,
          business_unit = ?, business_unit_id = ?, sub_business_unit = ?, sub_business_unit_id = ?,
          product = ?, product_id = ?, function = ?, business_environment = ?,
@@ -294,7 +294,7 @@ export class Store {
        WHERE id = ?`
     ).run(
       s.host, s.vm, s.support_team, s.support_team_lookup_csm ?? '', s.team ?? '', s.service ?? '', s.initials ?? '', s.total_servers_to_patch ?? null,
-      s.engineer_notes ?? '', s.status ?? '', s.swg_check ?? '', s.source ?? '', s.environment, s.manager, s.email, s.customer,
+      s.engineer_notes ?? '', s.status ?? '', s.swg_check ?? '', s.source ?? '', s.environment, s.manager, s.email,
       s.power_state, s.dns_name, s.primary_ip_address, toInt(s.efi_secure_boot), s.annotation,
       s.business_unit, s.business_unit_id ?? null, s.sub_business_unit, s.sub_business_unit_id ?? null,
       s.product, s.product_id ?? null, s.function, s.business_environment,
