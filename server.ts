@@ -1295,6 +1295,16 @@ async function startServer() {
     logAudit(req.user?.email ?? 'system', 'DELETE_SERVER', 'SERVER', removed.id, removed, null, `Deleted server ${removed.host}`);
     res.json({ success: true, removed });
   });
+  // 5b. CLEAR ALL SERVERS (for production cleanup)
+  api.delete('/servers', (req: Request, res: Response) => {
+    if (req.user?.role !== 'admin') {
+      return res.status(403).json({ error: 'Admin access required' });
+    }
+    const count = db.serverCount();
+    db.deleteAllServers();
+    logAudit(req.user?.email ?? 'system', 'CLEAR_SERVERS', 'SERVER', 'all', null, null, `Cleared all ${count} server records`);
+    res.json({ success: true, deleted_count: count });
+  });
 
   // 6. BUSINESS UNITS EXPLORER & RELATIONSHIPS (Section 9)
   api.get('/business-units', (req: Request, res: Response) => {

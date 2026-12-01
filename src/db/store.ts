@@ -309,6 +309,9 @@ export class Store {
   deleteServer(id: string): void {
     this.app.prepare(`DELETE FROM servers WHERE id = ?`).run(id);
   }
+  deleteAllServers(): void {
+    this.app.prepare(`DELETE FROM servers`).run();
+  }
 
   serverCount(): number {
     const row = this.app.prepare(`SELECT count(*) AS n FROM servers`).get() as Row;

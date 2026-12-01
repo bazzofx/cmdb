@@ -7,6 +7,8 @@ import {
   Search,
   RefreshCw,
   CheckCircle,
+  Trash2,
+
 } from 'lucide-react';
 import { api } from '../../services/api.js';
 import { useAuth } from '../../context/AuthContext.js';
@@ -18,6 +20,9 @@ export const SettingsAuditView: React.FC = () => {
   const [logs, setLogs] = useState<AuditLogEvent[]>([]);
   const [search, setSearch] = useState('');
   const [serverCount, setServerCount] = useState(0);
+  const [showClearConfirm, setShowClearConfirm] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const [clearResult, setClearResult] = useState<string | null>(null);
 
   useEffect(() => {
     loadAuditLogs();
@@ -31,6 +36,26 @@ export const SettingsAuditView: React.FC = () => {
       setServerCount(stats.total_servers);
     } catch (err) {
       console.error('Failed to load audit logs:', err);
+    }
+  };
+
+  const handleClearAllServers = async () => {
+    if (!showClearConfirm) {
+      setShowClearConfirm(true);
+      return;
+    }
+    setClearing(true);
+    setClearResult(null);
+    try {
+      const res = await api.clearAllServers();
+      setClearResult(`Cleared ${res.deleted_count} server records`);
+      setShowClearConfirm(false);
+      setServerCount(0);
+      loadAuditLogs();
+    } catch (err) {
+      setClearResult('Failed to clear servers');
+    } finally {
+      setClearing(false);
     }
   };
 
@@ -85,7 +110,22 @@ export const SettingsAuditView: React.FC = () => {
           <div className="text-[11px] text-emerald-400 flex items-center gap-1 pt-1">
             <CheckCircle className="w-3.5 h-3.5" /> Connected • {serverCount} indexed servers
           </div>
+          {user?.role === 'admin' && (
+            <button
+              onClick={handleClearAllServers}
+              disabled={clearing}
+              className="mt-2 w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-950/30 border border-rose-500/30 hover:bg-rose-950/50 text-rose-400 text-[10px] font-mono cursor-pointer disabled:opacity-50"
+            >
+              <Trash2 className="w-3 h-3" />
+              {clearing ? 'Clearing...' : showClearConfirm ? 'Click again to confirm' : 'Clear All Sample Data'}
+            </button>
+          )}
         </div>
+        {clearResult && (
+          <div className={`p-3 rounded-xl text-xs font-mono ${clearResult.startsWith('Cleared') ? 'bg-emerald-950/30 border border-emerald-500/30 text-emerald-400' : 'bg-rose-950/30 border border-rose-500/30 text-rose-400'}`}>
+            {clearResult}
+          </div>
+        )}
 
         <div className="p-4 rounded-xl soc-glass-panel border border-white/10 space-y-2">
           <div className="flex items-center justify-between text-slate-400">

@@ -196,6 +196,9 @@ export const api = {
   getServers: (params: Record<string, string | number | undefined> = {}) =>
     request<ServerListResponse>(`/servers?${query(params)}`, { failure: 'Failed to fetch servers' }),
 
+  clearAllServers: () =>
+    request<{ success: boolean; deleted_count: number }>('/servers', { method: 'DELETE', failure: 'Failed to clear servers' }),
+
   getServer: (id: string) =>
     request<ServerDetailResponse>(`/servers/${id}`, { failure: 'Failed to fetch server details' }),
 
